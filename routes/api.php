@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\Finance\BudgetController;
 use App\Http\Controllers\Api\V1\Finance\SavingsGoalController;
 use App\Http\Controllers\Api\V1\Finance\CardController;
 use App\Http\Controllers\Api\V1\Finance\ReportController;
+use App\Http\Controllers\Api\V1\Payroll\DeductionController;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
@@ -59,6 +60,15 @@ Route::prefix('v1')->group(function () {
         Route::post('/cards', [CardController::class, 'store']);
 
         Route::get('/reports/monthly-summary', [ReportController::class, 'monthlySummary']);
+
+        Route::get('/deductions', [DeductionController::class, 'index']);
+        Route::post('/deductions', [DeductionController::class, 'store']);
+        Route::put('/deductions/{deduction}', [DeductionController::class, 'update']);
+        Route::post('/deductions/{deduction}/deactivate', [DeductionController::class, 'deactivate']);
+        Route::post('/deductions/{deduction}/archive', [DeductionController::class, 'archive']);
+        Route::delete('/deductions/{deduction}', [DeductionController::class, 'destroy']);
+        Route::post('/payroll/calculate', [DeductionController::class, 'calculate']);
+        Route::get('/payroll/calculations', [DeductionController::class, 'history']);
     });
 
     // Admin auth (MFA obligatorio)
