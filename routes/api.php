@@ -7,6 +7,9 @@ use App\Http\Controllers\Api\V1\CountryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Profile\ProfileController;
 use App\Http\Controllers\Api\V1\Profile\FinancialProfileController;
+use App\Http\Controllers\Api\V1\Finance\AccountController;
+use App\Http\Controllers\Api\V1\Finance\CategoryController;
+use App\Http\Controllers\Api\V1\Finance\TransactionController;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
@@ -29,6 +32,17 @@ Route::prefix('v1')->group(function () {
         Route::post('/onboarding/complete', [ProfileController::class, 'completeOnboarding']);
         Route::get('/financial-profile', [FinancialProfileController::class, 'show']);
         Route::put('/financial-profile', [FinancialProfileController::class, 'upsert']);
+
+        Route::get('/accounts', [AccountController::class, 'index']);
+        Route::post('/accounts', [AccountController::class, 'store']);
+        Route::get('/accounts/{account}', [AccountController::class, 'show']);
+        Route::put('/accounts/{account}', [AccountController::class, 'update']);
+
+        Route::get('/categories', [CategoryController::class, 'index']);
+        Route::post('/categories', [CategoryController::class, 'store']);
+
+        Route::get('/transactions', [TransactionController::class, 'index']);
+        Route::post('/transactions', [TransactionController::class, 'store']);
     });
 
     // Admin auth (MFA obligatorio)
