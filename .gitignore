@@ -2,7 +2,7 @@
 /vendor/
 /node_modules/
 
-# Environment and secrets
+# Environment and secrets (NEVER commit)
 .env
 .env.*
 !.env.example
@@ -12,8 +12,11 @@
 *.jks
 *.keystore
 *.mobileprovision
+auth.json
 
 # Laravel
+/.phpunit.cache
+/public/build
 /public/hot
 /public/storage
 /storage/*.key
@@ -30,15 +33,20 @@
 !/storage/logs/.gitkeep
 /bootstrap/cache/*
 !/bootstrap/cache/.gitkeep
+Homestead.json
+Homestead.yaml
 
 # IDE / OS
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
+*.swp
 
 # Testing / tooling
 .phpunit.result.cache
-.phpunit.cache/
 coverage/
 .php-cs-fixer.cache
+/.fleet
+/.nova
+/.zed
