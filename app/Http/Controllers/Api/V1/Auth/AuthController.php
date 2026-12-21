@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
+use App\Models\UserProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -17,20 +19,29 @@ class AuthController extends Controller
     {
         $data = $request->validated();
 
-        $user = User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'password' => $data['password'],
-        ]);
+        $user = DB::transaction(function () use ($data) {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+            ]);
+
+            UserProfile::create([
+                'user_id' => $user->id,
+                'residence_country_code' => strtoupper($data['country_code']),
+                'base_currency_code' => strtoupper($data['base_currency_code'] ?? 'USD'),
+                'locale' => $data['locale'] ?? 'es-SV',
+                'timezone' => $data['timezone'] ?? 'America/El_Salvador',
+            ]);
+
+            return $user;
+        });
 
         $token = $user->createToken('mobile')->plainTextToken;
+        $user->load('profile');
 
         return response()->json([
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ],
+            'user' => $this->userPayload($user),
             'token' => $token,
         ], 201);
     }
@@ -48,30 +59,20 @@ class AuthController extends Controller
 
         $deviceName = $data['device_name'] ?? 'mobile';
         $token = $user->createToken($deviceName)->plainTextToken;
+        $user->load('profile');
 
         return response()->json([
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'roles' => $user->getRoleNames(),
-            ],
+            'user' => $this->userPayload($user),
             'token' => $token,
         ]);
     }
 
     public function me(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user()->load('profile');
 
         return response()->json([
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'roles' => $user->getRoleNames(),
-                'permissions' => $user->getAllPermissions()->pluck('name'),
-            ],
+            'user' => $this->userPayload($user),
         ]);
     }
 
@@ -80,5 +81,22 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()?->delete();
 
         return response()->json(['message' => 'Sesión cerrada.']);
+    }
+
+    private function userPayload(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'roles' => $user->getRoleNames(),
+            'profile' => $user->profile ? [
+                'residence_country_code' => $user->profile->residence_country_code,
+                'base_currency_code' => $user->profile->base_currency_code,
+                'locale' => $user->profile->locale,
+                'timezone' => $user->profile->timezone,
+                'onboarding_completed_at' => $user->profile->onboarding_completed_at,
+            ] : null,
+        ];
     }
 }

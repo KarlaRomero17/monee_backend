@@ -2,12 +2,15 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Admin\AdminAuthController;
+use App\Http\Controllers\Api\V1\CountryController;
 use App\Http\Controllers\Api\V1\HealthController;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
+    Route::get('/countries', [CountryController::class, 'index']);
 
-    // Auth
+    // Auth (mobile/user)
     Route::prefix('auth')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
         Route::post('/login', [AuthController::class, 'login']);
@@ -18,8 +21,16 @@ Route::prefix('v1')->group(function () {
         });
     });
 
-    // Admin (Fase 1 - base pendiente)
-    Route::prefix('admin')->group(function () {
-        // POST /api/v1/admin/auth/login
+    // Admin auth (MFA obligatorio)
+    Route::prefix('admin/auth')->group(function () {
+        Route::post('/login', [AdminAuthController::class, 'login']);
+
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/mfa/setup', [AdminAuthController::class, 'setupMfa']);
+            Route::post('/mfa/confirm', [AdminAuthController::class, 'confirmMfa']);
+            Route::post('/mfa/verify', [AdminAuthController::class, 'verifyMfa']);
+            Route::get('/me', [AdminAuthController::class, 'me']);
+            Route::post('/logout', [AdminAuthController::class, 'logout']);
+        });
     });
 });

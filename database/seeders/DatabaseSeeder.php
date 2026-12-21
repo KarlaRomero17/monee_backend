@@ -10,7 +10,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(RolePermissionSeeder::class);
+        $this->call([
+            CountrySeeder::class,
+            RolePermissionSeeder::class,
+        ]);
 
         // Usuario admin solo para desarrollo local (cambiar credenciales en entorno real).
         $admin = User::query()->firstOrCreate(
