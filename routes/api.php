@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Finance\TransactionController;
 use App\Http\Controllers\Api\V1\Finance\BudgetController;
 use App\Http\Controllers\Api\V1\Finance\SavingsGoalController;
 use App\Http\Controllers\Api\V1\Finance\CardController;
+use App\Http\Controllers\Api\V1\Finance\ReportController;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
@@ -56,6 +57,8 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/cards', [CardController::class, 'index']);
         Route::post('/cards', [CardController::class, 'store']);
+
+        Route::get('/reports/monthly-summary', [ReportController::class, 'monthlySummary']);
     });
 
     // Admin auth (MFA obligatorio)
