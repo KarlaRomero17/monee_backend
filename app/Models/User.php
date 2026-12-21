@@ -46,4 +46,9 @@ class User extends Authenticatable
     {
         return $this->hasOne(UserProfile::class);
     }
+
+    public function financialProfile(): HasOne
+    {
+        return $this->hasOne(FinancialProfile::class);
+    }
 }

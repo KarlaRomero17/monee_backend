@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Admin\AdminAuthController;
 use App\Http\Controllers\Api\V1\CountryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Profile\ProfileController;
+use App\Http\Controllers\Api\V1\Profile\FinancialProfileController;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
@@ -26,6 +27,8 @@ Route::prefix('v1')->group(function () {
         Route::get('/profile', [ProfileController::class, 'show']);
         Route::put('/profile', [ProfileController::class, 'update']);
         Route::post('/onboarding/complete', [ProfileController::class, 'completeOnboarding']);
+        Route::get('/financial-profile', [FinancialProfileController::class, 'show']);
+        Route::put('/financial-profile', [FinancialProfileController::class, 'upsert']);
     });
 
     // Admin auth (MFA obligatorio)
