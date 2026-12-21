@@ -3,23 +3,27 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        $this->call(RolePermissionSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // Usuario admin solo para desarrollo local (cambiar credenciales en entorno real).
+        $admin = User::query()->firstOrCreate(
+            ['email' => 'admin@monee.local'],
+            [
+                'name' => 'Monee Admin',
+                'password' => Hash::make(env('ADMIN_SEED_PASSWORD', 'change-me-in-env')),
+                'email_verified_at' => now(),
+            ]
+        );
+
+        if (! $admin->hasRole('super_admin')) {
+            $admin->assignRole('super_admin');
+        }
     }
 }
