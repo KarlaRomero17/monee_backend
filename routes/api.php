@@ -10,6 +10,8 @@ use App\Http\Controllers\Api\V1\Profile\FinancialProfileController;
 use App\Http\Controllers\Api\V1\Finance\AccountController;
 use App\Http\Controllers\Api\V1\Finance\CategoryController;
 use App\Http\Controllers\Api\V1\Finance\TransactionController;
+use App\Http\Controllers\Api\V1\Finance\BudgetController;
+use App\Http\Controllers\Api\V1\Finance\SavingsGoalController;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', HealthController::class);
@@ -43,6 +45,13 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/transactions', [TransactionController::class, 'index']);
         Route::post('/transactions', [TransactionController::class, 'store']);
+
+        Route::get('/budgets', [BudgetController::class, 'index']);
+        Route::post('/budgets', [BudgetController::class, 'store']);
+
+        Route::get('/savings-goals', [SavingsGoalController::class, 'index']);
+        Route::post('/savings-goals', [SavingsGoalController::class, 'store']);
+        Route::post('/savings-goals/{savingsGoal}/contributions', [SavingsGoalController::class, 'contribute']);
     });
 
     // Admin auth (MFA obligatorio)
