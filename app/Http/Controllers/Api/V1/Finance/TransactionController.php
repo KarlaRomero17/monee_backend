@@ -21,9 +21,18 @@ class TransactionController extends Controller
         if ($request->filled('type')) $query->where('type', $request->string('type'));
         if ($request->filled('payment_method_id')) $query->where('payment_method_id', $request->integer('payment_method_id'));
         if ($request->filled('account_id')) $query->where('payment_method_id', $request->integer('account_id')); // legacy compat
+        if ($request->filled('category_id')) $query->where('category_id', $request->integer('category_id'));
+        if ($request->filled('month')) {
+            $m = $request->string('month')->toString();
+            if (preg_match('/^\d{4}-\d{2}$/', $m)) { $query->whereRaw("to_char(occurred_on,'YYYY-MM') = ?", [$m]); }
+        }
         if ($request->filled('from')) $query->whereDate('occurred_on', '>=', $request->date('from'));
         if ($request->filled('to')) $query->whereDate('occurred_on', '<=', $request->date('to'));
-        return response()->json(['data' => $query->orderByDesc('occurred_on')->orderByDesc('id')->limit(100)->get()]);
+        if ($request->filled('q')) {
+            $q = $request->string('q')->toString();
+            $query->where(function($w) use ($q){ $w->where('description','ilike',"%{$q}%")->orWhere('notes','ilike',"%{$q}%"); });
+        }
+        return response()->json(['data' => $query->orderByDesc('occurred_on')->orderByDesc('id')->limit(200)->get()]);
     }
 
     public function store(Request $request): JsonResponse
@@ -114,6 +123,63 @@ class TransactionController extends Controller
         });
 
         return response()->json(['data' => $tx->load('paymentMethod','category','relatedPerson','performedByPerson')], 201);
+    }
+
+    public function update(Request $request, Transaction $transaction): JsonResponse
+    {
+        $userId = $request->user()->id;
+        abort_unless($transaction->user_id === $userId, 404);
+        $data = $request->validate([
+            'type' => ['sometimes','required','in:income,expense,adjustment'],
+            'payment_method_id' => ['sometimes','required','integer'],
+            'category_id' => ['nullable','integer'],
+            'related_person_id' => ['nullable','integer'],
+            'performed_by_person_id' => ['nullable','integer'],
+            'amount' => ['sometimes','required','numeric','gt:0'],
+            'occurred_on' => ['sometimes','required','date'],
+            'description' => ['nullable','string','max:255'],
+            'notes' => ['nullable','string'],
+        ]);
+        if (!empty($data['category_id'])) {
+            $ok = TransactionCategory::where('id', $data['category_id'])->where(function ($q) use ($userId) { $q->whereNull('user_id')->orWhere('user_id', $userId); })->exists();
+            if (!$ok) throw ValidationException::withMessages(['category_id' => ['Categoría inválida.']]);
+        }
+        foreach (['related_person_id','performed_by_person_id'] as $field) {
+            if (array_key_exists($field, $data) && !empty($data[$field])) {
+                $ok = RelatedPerson::where('id', $data[$field])->where('user_id', $userId)->exists();
+                if (!$ok) throw ValidationException::withMessages([$field => ['Persona inválida.']]);
+            }
+        }
+
+        $tx = DB::transaction(function () use ($transaction, $data, $userId) {
+            // reverse old
+            $oldPm = $transaction->payment_method_id ? PaymentMethod::where('user_id',$userId)->find($transaction->payment_method_id) : null;
+            if ($oldPm) $this->reverseBalance($oldPm, $transaction->type, (string)$transaction->amount);
+
+            $newPmId = $data['payment_method_id'] ?? $transaction->payment_method_id;
+            $newPm = PaymentMethod::where('user_id',$userId)->findOrFail($newPmId);
+            $newType = $data['type'] ?? $transaction->type;
+            $newAmount = (string)($data['amount'] ?? $transaction->amount);
+
+            $transaction->fill([
+                'payment_method_id' => $newPm->id,
+                'type' => $newType,
+                'amount' => $newAmount,
+                'currency_code' => $newPm->currency_code,
+                'occurred_on' => $data['occurred_on'] ?? $transaction->occurred_on,
+                'description' => array_key_exists('description',$data) ? $data['description'] : $transaction->description,
+                'notes' => array_key_exists('notes',$data) ? $data['notes'] : $transaction->notes,
+                'category_id' => array_key_exists('category_id',$data) ? ($data['category_id'] ?: null) : $transaction->category_id,
+                'related_person_id' => array_key_exists('related_person_id',$data) ? ($data['related_person_id'] ?: null) : $transaction->related_person_id,
+                'performed_by_person_id' => array_key_exists('performed_by_person_id',$data) ? ($data['performed_by_person_id'] ?: null) : $transaction->performed_by_person_id,
+            ]);
+            $transaction->save();
+
+            $this->applyBalance($newPm, $newType, $newAmount);
+            return $transaction;
+        });
+
+        return response()->json(['data' => $tx->load('paymentMethod','category','relatedPerson','performedByPerson')]);
     }
 
     public function destroy(Request $request, Transaction $transaction): JsonResponse
