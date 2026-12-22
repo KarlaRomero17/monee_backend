@@ -70,6 +70,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/person-loans', [PersonLoanController::class, 'store']);
         Route::post('/person-loans/{personLoan}/payments', [PersonLoanController::class, 'addPayment']);
 
+        Route::get('/movement-links', [MovementLinkController::class, 'index']);
+        Route::post('/movement-links', [MovementLinkController::class, 'store']);
+
         Route::get('/deductions', [DeductionController::class, 'index']);
         Route::post('/deductions', [DeductionController::class, 'store']);
         Route::put('/deductions/{deduction}', [DeductionController::class, 'update']);
