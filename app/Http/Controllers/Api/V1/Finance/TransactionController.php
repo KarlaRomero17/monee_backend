@@ -22,7 +22,7 @@ class TransactionController extends Controller
         if ($request->filled('account_id')) $query->where('account_id', $request->integer('account_id'));
         if ($request->filled('from')) $query->whereDate('occurred_on', '>=', $request->date('from'));
         if ($request->filled('to')) $query->whereDate('occurred_on', '<=', $request->date('to'));
-        return response()->json(['data' => $query->orderByDesc('occurred_on')->orderByDesc('id')->limit(200)->get()]);
+        return response()->json(['data' => $query->orderByDesc('occurred_on')->orderByDesc('id')->limit(50)->get()]);
     }
 
     public function store(Request $request): JsonResponse
