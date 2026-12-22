@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             CountrySeeder::class,
             RolePermissionSeeder::class,
+            CategorySeeder::class,
         ]);
 
         // Usuario admin solo para desarrollo local (cambiar credenciales en entorno real).
