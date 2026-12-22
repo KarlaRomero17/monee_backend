@@ -40,6 +40,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/onboarding/complete', [ProfileController::class, 'completeOnboarding']);
         Route::get('/financial-profile', [FinancialProfileController::class, 'show']);
         Route::put('/financial-profile', [FinancialProfileController::class, 'upsert']);
+        Route::get('/account', [ProfileController::class, 'account']);
+        Route::put('/account', [ProfileController::class, 'updateAccount']);
+        Route::put('/account/password', [ProfileController::class, 'changePassword']);
 
         // Unified payment methods (cuentas + tarjetas)
         Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
