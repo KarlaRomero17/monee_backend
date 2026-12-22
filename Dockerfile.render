@@ -1,0 +1,29 @@
+FROM php:8.2-fpm
+
+RUN apt-get update && apt-get install -y \
+    git \
+    unzip \
+    nginx \
+    gettext-base \
+    libpq-dev \
+    libzip-dev \
+    libicu-dev \
+    && docker-php-ext-install pdo pdo_pgsql pgsql zip intl bcmath \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+COPY . .
+
+RUN composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+
+RUN mkdir -p /etc/nginx/templates \
+    && cp docker/nginx/render.conf /etc/nginx/templates/render.conf.template \
+    && cp docker/start-render.sh /start-render.sh \
+    && chmod +x /start-render.sh \
+    && chown -R www-data:www-data storage bootstrap/cache
+
+EXPOSE 10000
+CMD ["sh", "/start-render.sh"]
