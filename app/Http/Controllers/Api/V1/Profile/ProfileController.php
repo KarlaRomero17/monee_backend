@@ -43,6 +43,12 @@ class ProfileController extends Controller
 
         $profile->forceFill(['onboarding_completed_at' => now()])->save();
 
+        // Default account "Yo" (always present)
+        Account::firstOrCreate(
+            ['user_id' => $request->user()->id, 'name' => 'Yo'],
+            ['type' => 'cash', 'currency_code' => $profile->base_currency_code ?? 'USD', 'initial_balance' => 0, 'current_balance' => 0, 'status' => 'active']
+        );
+
         return response()->json(['profile' => $profile->fresh()]);
     }
 }
