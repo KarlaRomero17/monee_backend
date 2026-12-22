@@ -31,6 +31,7 @@ class TransactionController extends Controller
             'account_id' => ['required','integer'],
             'to_account_id' => ['nullable','integer','different:account_id'],
             'category_id' => ['nullable','integer'],
+            'card_id' => ['nullable','integer'],
             'type' => ['required','in:income,expense,transfer,adjustment'],
             'amount' => ['required','numeric','gt:0'],
             'occurred_on' => ['required','date'],
