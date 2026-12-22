@@ -105,11 +105,16 @@ class TransactionController extends Controller
             ]);
 
             $card = !empty($data['card_id']) ? \App\Models\Card::where('id',$data['card_id'])->where('user_id',$userId)->first() : null;
-            $affectsAccountBalance = !($card && $card->card_type === 'credit' && in_array($data['type'], ['expense','income'], true));
+            $isCreditCard = $card && $card->card_type === 'credit';
+            $affectsAccountBalance = !($isCreditCard && in_array($data['type'], ['expense','income'], true));
             if ($affectsAccountBalance) {
                 if ($data['type'] === 'income') $account->increment('current_balance', $amount);
                 if ($data['type'] === 'expense') $account->decrement('current_balance', $amount);
                 if ($data['type'] === 'adjustment') $account->increment('current_balance', $amount); // MVP: ajuste suma; luego soportar signo
+            }
+            if ($isCreditCard) {
+                if ($data['type'] === 'expense') $card->increment('current_debt', $amount);
+                if ($data['type'] === 'income') $card->decrement('current_debt', $amount); // pago/abono a tarjeta
             }
 
             return $tx;
