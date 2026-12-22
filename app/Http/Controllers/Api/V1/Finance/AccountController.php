@@ -11,13 +11,7 @@ class AccountController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $accounts = Account::where('user_id', $user->id)->orderBy('name')->get();
-        if ($accounts->isEmpty()) {
-            $currency = $user->profile?->base_currency_code ?? 'USD';
-            Account::create(['user_id'=>$user->id,'name'=>'Yo','type'=>'cash','currency_code'=>$currency,'initial_balance'=>0,'current_balance'=>0,'status'=>'active']);
-            $accounts = Account::where('user_id', $user->id)->orderBy('name')->get();
-        }
+        $accounts = Account::where('user_id', $request->user()->id)->orderBy('name')->get();
         return response()->json(['data' => $accounts]);
     }
 
