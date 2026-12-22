@@ -15,6 +15,9 @@ use App\Http\Controllers\Api\V1\Finance\BudgetController;
 use App\Http\Controllers\Api\V1\Finance\SavingsGoalController;
 use App\Http\Controllers\Api\V1\Finance\CardController;
 use App\Http\Controllers\Api\V1\Finance\ReportController;
+use App\Http\Controllers\Api\V1\Finance\RelatedPersonController;
+use App\Http\Controllers\Api\V1\Finance\PersonLoanController;
+use App\Http\Controllers\Api\V1\Finance\MovementLinkController;
 use App\Http\Controllers\Api\V1\Payroll\DeductionController;
 
 Route::prefix('v1')->group(function () {
