@@ -110,4 +110,33 @@ class ReportController extends Controller
         $check->save();
         return response()->json(['data'=>$check]);
     }
+
+    public function cardStatementDetail(Request $request, PaymentMethod $paymentMethod): JsonResponse
+    {
+        $userId = $request->user()->id;
+        abort_unless($paymentMethod->user_id === $userId && $paymentMethod->kind === 'credit_card', 404);
+        $month = $request->string('month')->toString() ?: now()->format('Y-m');
+        [$year,$mon] = array_map('intval', explode('-', $month));
+        $start = sprintf('%04d-%02d-01', $year, $mon);
+        $end = date('Y-m-t', strtotime($start));
+
+        $txs = Transaction::with(['category'])
+            ->where('user_id',$userId)
+            ->where('payment_method_id',$paymentMethod->id)
+            ->whereBetween('occurred_on',[$start,$end])
+            ->orderByDesc('occurred_on')->orderByDesc('id')
+            ->get();
+
+        $charges = (float) $txs->where('type','expense')->sum('amount');
+        $payments = (float) $txs->whereIn('type',['income','transfer_in'])->sum('amount');
+
+        return response()->json(['data'=>[
+            'payment_method_id'=>$paymentMethod->id,
+            'month'=>$month,
+            'charges'=>$charges,
+            'payments'=>$payments,
+            'net'=>$charges-$payments,
+            'transactions'=>$txs->values(),
+        ]]);
+    }
 }
