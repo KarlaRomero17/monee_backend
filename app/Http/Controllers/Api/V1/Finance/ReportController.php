@@ -3,9 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Finance;
 
 use App\Http\Controllers\Controller;
-use App\Models\Account;
-use App\Models\Card;
 use App\Models\CardStatementCheck;
+use App\Models\PaymentMethod;
 use App\Models\PersonLoan;
 use App\Models\RelatedPerson;
 use App\Models\SavingsGoal;
@@ -24,7 +23,7 @@ class ReportController extends Controller
 
         $income = (float) Transaction::where('user_id',$userId)->where('type','income')->whereBetween('occurred_on',[$start,$end])->sum('amount');
         $expense = (float) Transaction::where('user_id',$userId)->where('type','expense')->whereBetween('occurred_on',[$start,$end])->sum('amount');
-        $balance = (float) Account::where('user_id',$userId)->sum('current_balance');
+        $balance = (float) PaymentMethod::where('user_id',$userId)->whereIn('kind',['cash','bank','savings','debit_card','other'])->sum('balance');
         $savings = (float) SavingsGoal::where('user_id',$userId)->sum('current_amount');
 
         return response()->json(['data'=>[
@@ -62,21 +61,22 @@ class ReportController extends Controller
         $start = sprintf('%04d-%02d-01', $year, $mon);
         $end = date('Y-m-t', strtotime($start));
 
-        $cards = Card::where('user_id',$userId)->where('card_type','credit')->orderBy('bank_name')->get();
+        $cards = PaymentMethod::where('user_id',$userId)->where('kind','credit_card')->orderBy('name')->get();
         $data = $cards->map(function($card) use ($userId,$year,$mon,$start,$end){
             $total = (float) Transaction::where('user_id',$userId)
-                ->where('card_id',$card->id)
+                ->where('payment_method_id',$card->id)
                 ->where('type','expense')
                 ->whereBetween('occurred_on',[$start,$end])
                 ->sum('amount');
             $check = CardStatementCheck::firstOrCreate(
-                ['user_id'=>$userId,'card_id'=>$card->id,'year'=>$year,'month'=>$mon],
-                ['total_amount'=>$total,'is_paid'=>false]
+                ['user_id'=>$userId,'payment_method_id'=>$card->id,'year'=>$year,'month'=>$mon],
+                ['total_amount'=>$total,'is_paid'=>false,'card_id'=>null]
             );
             if ((float)$check->total_amount !== $total) { $check->total_amount = $total; $check->save(); }
             return [
                 'card_id'=>$card->id,
-                'card_label'=>($card->card_type==='credit'?'TC':'TD').' - '.$card->bank_name.' '.$card->alias,
+                'payment_method_id'=>$card->id,
+                'card_label'=>'TC - '.$card->name,
                 'cut_day'=>$card->cut_day,
                 'due_day'=>$card->due_day,
                 'total_amount'=>(float)$check->total_amount,
@@ -93,15 +93,17 @@ class ReportController extends Controller
     {
         $userId = $request->user()->id;
         $data = $request->validate([
-            'card_id' => ['required','integer'],
+            'card_id' => ['nullable','integer'],
+            'payment_method_id' => ['nullable','integer'],
             'month' => ['required','date_format:Y-m'],
             'is_paid' => ['required','boolean'],
         ]);
-        $card = Card::where('user_id',$userId)->findOrFail($data['card_id']);
+        $pmId = $data['payment_method_id'] ?? $data['card_id'] ?? null;
+        $pm = PaymentMethod::where('user_id',$userId)->where('kind','credit_card')->findOrFail($pmId);
         [$year,$mon] = array_map('intval', explode('-', $data['month']));
         $check = CardStatementCheck::firstOrCreate(
-            ['user_id'=>$userId,'card_id'=>$card->id,'year'=>$year,'month'=>$mon],
-            ['total_amount'=>0,'is_paid'=>false]
+            ['user_id'=>$userId,'payment_method_id'=>$pm->id,'year'=>$year,'month'=>$mon],
+            ['total_amount'=>0,'is_paid'=>false,'card_id'=>null]
         );
         $check->is_paid = $data['is_paid'];
         $check->paid_on = $data['is_paid'] ? now()->toDateString() : null;

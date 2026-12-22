@@ -8,12 +8,11 @@ use App\Http\Controllers\Api\V1\CountryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Profile\ProfileController;
 use App\Http\Controllers\Api\V1\Profile\FinancialProfileController;
-use App\Http\Controllers\Api\V1\Finance\AccountController;
 use App\Http\Controllers\Api\V1\Finance\CategoryController;
 use App\Http\Controllers\Api\V1\Finance\TransactionController;
 use App\Http\Controllers\Api\V1\Finance\BudgetController;
 use App\Http\Controllers\Api\V1\Finance\SavingsGoalController;
-use App\Http\Controllers\Api\V1\Finance\CardController;
+use App\Http\Controllers\Api\V1\Finance\PaymentMethodController;
 use App\Http\Controllers\Api\V1\Finance\ReportController;
 use App\Http\Controllers\Api\V1\Finance\RelatedPersonController;
 use App\Http\Controllers\Api\V1\Finance\PersonLoanController;
@@ -42,16 +41,24 @@ Route::prefix('v1')->group(function () {
         Route::get('/financial-profile', [FinancialProfileController::class, 'show']);
         Route::put('/financial-profile', [FinancialProfileController::class, 'upsert']);
 
-        Route::get('/accounts', [AccountController::class, 'index']);
-        Route::post('/accounts', [AccountController::class, 'store']);
-        Route::get('/accounts/{account}', [AccountController::class, 'show']);
-        Route::put('/accounts/{account}', [AccountController::class, 'update']);
+        // Unified payment methods (cuentas + tarjetas)
+        Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
+        Route::post('/payment-methods', [PaymentMethodController::class, 'store']);
+        Route::put('/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'update']);
+        Route::delete('/payment-methods/{paymentMethod}', [PaymentMethodController::class, 'destroy']);
+
+        // Legacy aliases (compat) -> same unified controller
+        Route::get('/accounts', [PaymentMethodController::class, 'index']);
+        Route::post('/accounts', [PaymentMethodController::class, 'store']);
+        Route::get('/cards', [PaymentMethodController::class, 'index']);
+        Route::post('/cards', [PaymentMethodController::class, 'store']);
 
         Route::get('/categories', [CategoryController::class, 'index']);
         Route::post('/categories', [CategoryController::class, 'store']);
 
         Route::get('/transactions', [TransactionController::class, 'index']);
         Route::post('/transactions', [TransactionController::class, 'store']);
+        Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy']);
 
         Route::get('/budgets', [BudgetController::class, 'index']);
         Route::post('/budgets', [BudgetController::class, 'store']);
@@ -59,9 +66,6 @@ Route::prefix('v1')->group(function () {
         Route::get('/savings-goals', [SavingsGoalController::class, 'index']);
         Route::post('/savings-goals', [SavingsGoalController::class, 'store']);
         Route::post('/savings-goals/{savingsGoal}/contributions', [SavingsGoalController::class, 'contribute']);
-
-        Route::get('/cards', [CardController::class, 'index']);
-        Route::post('/cards', [CardController::class, 'store']);
 
         Route::get('/reports/monthly-summary', [ReportController::class, 'monthlySummary']);
         Route::get('/reports/person-summary', [ReportController::class, 'personSummary']);
