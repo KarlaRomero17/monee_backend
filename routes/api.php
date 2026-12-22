@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Admin\AdminAuthController;
+use App\Http\Controllers\Api\V1\Admin\AdminManagementController;
 use App\Http\Controllers\Api\V1\CountryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Profile\ProfileController;
@@ -82,5 +83,16 @@ Route::prefix('v1')->group(function () {
             Route::get('/me', [AdminAuthController::class, 'me']);
             Route::post('/logout', [AdminAuthController::class, 'logout']);
         });
+    });
+
+    // Admin management (no private financial data)
+    Route::prefix('admin')->middleware('auth:sanctum')->group(function () {
+        Route::get('/users', [AdminManagementController::class, 'users']);
+        Route::patch('/users/{user}/status', [AdminManagementController::class, 'updateUserStatus']);
+        Route::post('/users/{user}/role', [AdminManagementController::class, 'assignRole']);
+        Route::get('/roles', [AdminManagementController::class, 'roles']);
+        Route::get('/audit-logs', [AdminManagementController::class, 'auditLogs']);
+        Route::get('/countries', [AdminManagementController::class, 'countries']);
+        Route::patch('/countries/{country}/status', [AdminManagementController::class, 'updateCountryStatus']);
     });
 });

@@ -24,6 +24,10 @@ class AdminAuthController extends Controller
             throw ValidationException::withMessages(['email' => ['Credenciales inválidas.']]);
         }
 
+        if (($user->status ?? 'active') === 'blocked') {
+            return response()->json(['message' => 'Tu usuario está bloqueado. Contacta a un administrador.'], 403);
+        }
+
         if (! $user->hasAnyRole(['super_admin', 'admin', 'legal_editor', 'support'])) {
             return response()->json(['message' => 'No autorizado.'], 403);
         }
@@ -79,6 +83,7 @@ class AdminAuthController extends Controller
         ])->save();
 
         $request->user()->currentAccessToken()?->delete();
+        $user->forceFill(['last_login_at' => now()])->save();
         $token = $user->createToken('admin', ['admin:access'])->plainTextToken;
 
         return response()->json([
@@ -113,6 +118,7 @@ class AdminAuthController extends Controller
         }
 
         $request->user()->currentAccessToken()?->delete();
+        $user->forceFill(['last_login_at' => now()])->save();
         $token = $user->createToken('admin', ['admin:access'])->plainTextToken;
 
         return response()->json([

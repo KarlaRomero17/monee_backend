@@ -19,6 +19,8 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'status',
+        'last_login_at',
         'mfa_secret',
         'mfa_enabled_at',
         'mfa_recovery_codes',
@@ -36,6 +38,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'last_login_at' => 'datetime',
             'mfa_enabled_at' => 'datetime',
             'mfa_secret' => 'encrypted',
             'mfa_recovery_codes' => 'encrypted:array',
