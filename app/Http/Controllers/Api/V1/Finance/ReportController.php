@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Models\Card;
+use App\Models\CardStatementCheck;
 use App\Models\PersonLoan;
 use App\Models\RelatedPerson;
 use App\Models\SavingsGoal;
@@ -50,5 +52,60 @@ class ReportController extends Controller
             ];
         })->values();
         return response()->json(['data'=>$data]);
+    }
+
+    public function cardStatements(Request $request): JsonResponse
+    {
+        $userId = $request->user()->id;
+        $month = $request->string('month')->toString() ?: now()->format('Y-m');
+        [$year,$mon] = array_map('intval', explode('-', $month));
+        $start = sprintf('%04d-%02d-01', $year, $mon);
+        $end = date('Y-m-t', strtotime($start));
+
+        $cards = Card::where('user_id',$userId)->where('card_type','credit')->orderBy('bank_name')->get();
+        $data = $cards->map(function($card) use ($userId,$year,$mon,$start,$end){
+            $total = (float) Transaction::where('user_id',$userId)
+                ->where('card_id',$card->id)
+                ->where('type','expense')
+                ->whereBetween('occurred_on',[$start,$end])
+                ->sum('amount');
+            $check = CardStatementCheck::firstOrCreate(
+                ['user_id'=>$userId,'card_id'=>$card->id,'year'=>$year,'month'=>$mon],
+                ['total_amount'=>$total,'is_paid'=>false]
+            );
+            if ((float)$check->total_amount !== $total) { $check->total_amount = $total; $check->save(); }
+            return [
+                'card_id'=>$card->id,
+                'card_label'=>($card->card_type==='credit'?'TC':'TD').' - '.$card->bank_name.' '.$card->alias,
+                'cut_day'=>$card->cut_day,
+                'due_day'=>$card->due_day,
+                'total_amount'=>(float)$check->total_amount,
+                'is_paid'=>(bool)$check->is_paid,
+                'paid_on'=>$check->paid_on,
+                'month'=>sprintf('%04d-%02d',$year,$mon),
+            ];
+        })->values();
+
+        return response()->json(['data'=>$data]);
+    }
+
+    public function markCardStatementPaid(Request $request): JsonResponse
+    {
+        $userId = $request->user()->id;
+        $data = $request->validate([
+            'card_id' => ['required','integer'],
+            'month' => ['required','date_format:Y-m'],
+            'is_paid' => ['required','boolean'],
+        ]);
+        $card = Card::where('user_id',$userId)->findOrFail($data['card_id']);
+        [$year,$mon] = array_map('intval', explode('-', $data['month']));
+        $check = CardStatementCheck::firstOrCreate(
+            ['user_id'=>$userId,'card_id'=>$card->id,'year'=>$year,'month'=>$mon],
+            ['total_amount'=>0,'is_paid'=>false]
+        );
+        $check->is_paid = $data['is_paid'];
+        $check->paid_on = $data['is_paid'] ? now()->toDateString() : null;
+        $check->save();
+        return response()->json(['data'=>$check]);
     }
 }

@@ -29,6 +29,8 @@ class CardController extends Controller
             'last_four' => ['nullable','digits:4'],
             'currency_code' => ['nullable','string','size:3'],
             'credit_limit' => ['nullable','numeric','min:0'],
+            'cut_day' => ['nullable','integer','min:1','max:31'],
+            'due_day' => ['nullable','integer','min:1','max:31'],
         ]);
         $userId = $request->user()->id;
         if(!empty($data['primary_card_id'])){ $ok = Card::where('id',$data['primary_card_id'])->where('user_id',$userId)->exists(); if(!$ok) return response()->json(['message'=>'Tarjeta principal inválida.'],422); }
