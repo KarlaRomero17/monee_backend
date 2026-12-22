@@ -22,7 +22,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/countries', [CountryController::class, 'index']);
 
     // Auth (mobile/user)
-    Route::prefix('auth')->group(function () {
+    Route::prefix('auth')->middleware('throttle:20,1')->group(function () {
         Route::post('/register', [AuthController::class, 'register']);
         Route::post('/login', [AuthController::class, 'login']);
 
@@ -85,7 +85,7 @@ Route::prefix('v1')->group(function () {
     });
 
     // Admin auth (MFA obligatorio)
-    Route::prefix('admin/auth')->group(function () {
+    Route::prefix('admin/auth')->middleware('throttle:10,1')->group(function () {
         Route::post('/login', [AdminAuthController::class, 'login']);
 
         Route::middleware('auth:sanctum')->group(function () {
