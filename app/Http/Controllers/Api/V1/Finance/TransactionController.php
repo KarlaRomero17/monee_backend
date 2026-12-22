@@ -122,4 +122,30 @@ class TransactionController extends Controller
 
         return response()->json(['data' => $tx->load('account','category','card','relatedPerson','performedByPerson')], 201);
     }
+
+    public function destroy(Request $request, Transaction $transaction): JsonResponse
+    {
+        $userId = $request->user()->id;
+        abort_unless($transaction->user_id === $userId, 404);
+        DB::transaction(function () use ($transaction, $userId) {
+            $amount = (string) $transaction->amount;
+            $account = Account::where('user_id',$userId)->find($transaction->account_id);
+            $card = $transaction->card_id ? \App\Models\Card::where('user_id',$userId)->find($transaction->card_id) : null;
+            $isCreditCard = $card && $card->card_type === 'credit';
+            $affectsAccountBalance = !($isCreditCard && in_array($transaction->type, ['expense','income'], true));
+
+            if ($affectsAccountBalance && $account) {
+                if ($transaction->type === 'income') $account->decrement('current_balance', $amount);
+                if ($transaction->type === 'expense') $account->increment('current_balance', $amount);
+                if ($transaction->type === 'adjustment') $account->decrement('current_balance', $amount);
+            }
+            if ($isCreditCard && $card) {
+                if ($transaction->type === 'expense') $card->decrement('current_debt', $amount);
+                if ($transaction->type === 'income') $card->increment('current_debt', $amount);
+            }
+            // simple: do not reverse transfers here (MVP)
+            $transaction->delete();
+        });
+        return response()->json(['message' => 'Movimiento eliminado.']);
+    }
 }
