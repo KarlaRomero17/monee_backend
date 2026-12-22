@@ -104,9 +104,13 @@ class TransactionController extends Controller
                 'person_money_direction'=>$data['person_money_direction'] ?? null,'person_money_type'=>$data['person_money_type'] ?? null,'is_personal_income'=>$data['is_personal_income'],'is_shared'=>$data['is_shared'],'settlement_status'=>$data['settlement_status'],
             ]);
 
-            if ($data['type'] === 'income') $account->increment('current_balance', $amount);
-            if ($data['type'] === 'expense') $account->decrement('current_balance', $amount);
-            if ($data['type'] === 'adjustment') $account->increment('current_balance', $amount); // MVP: ajuste suma; luego soportar signo
+            $card = !empty($data['card_id']) ? \App\Models\Card::where('id',$data['card_id'])->where('user_id',$userId)->first() : null;
+            $affectsAccountBalance = !($card && $card->card_type === 'credit' && in_array($data['type'], ['expense','income'], true));
+            if ($affectsAccountBalance) {
+                if ($data['type'] === 'income') $account->increment('current_balance', $amount);
+                if ($data['type'] === 'expense') $account->decrement('current_balance', $amount);
+                if ($data['type'] === 'adjustment') $account->increment('current_balance', $amount); // MVP: ajuste suma; luego soportar signo
+            }
 
             return $tx;
         });
