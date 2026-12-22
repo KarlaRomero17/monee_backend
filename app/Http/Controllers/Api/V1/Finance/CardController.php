@@ -19,6 +19,8 @@ class CardController extends Controller
     {
         $data = $request->validate([
             'alias' => ['required','string','max:80'],
+            'primary_card_id' => ['nullable','integer'],
+            'allowed_person_id' => ['nullable','integer'],
             'bank_name' => ['required','string','max:80'],
             'card_type' => ['required','in:credit,debit'],
             'ownership_type' => ['nullable','in:own,third_party'],

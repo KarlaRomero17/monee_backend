@@ -62,6 +62,10 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/reports/monthly-summary', [ReportController::class, 'monthlySummary']);
 
+        Route::get('/related-persons', [RelatedPersonController::class, 'index']);
+        Route::post('/related-persons', [RelatedPersonController::class, 'store']);
+        Route::put('/related-persons/{relatedPerson}', [RelatedPersonController::class, 'update']);
+
         Route::get('/deductions', [DeductionController::class, 'index']);
         Route::post('/deductions', [DeductionController::class, 'store']);
         Route::put('/deductions/{deduction}', [DeductionController::class, 'update']);

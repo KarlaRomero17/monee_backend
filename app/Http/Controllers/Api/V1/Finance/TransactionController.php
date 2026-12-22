@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Models\Account;
+use App\Models\RelatedPerson;
 use App\Models\Transaction;
 use App\Models\TransactionCategory;
 use Illuminate\Http\JsonResponse;
@@ -15,32 +16,36 @@ class TransactionController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = Transaction::with(['category','account'])
-            ->where('user_id', $request->user()->id)
-            ->orderByDesc('occurred_on')->orderByDesc('id');
-
-        if ($request->filled('account_id')) $query->where('account_id', $request->integer('account_id'));
+        $query = Transaction::with(['category','account','card','relatedPerson','performedByPerson'])
+            ->where('user_id', $request->user()->id);
         if ($request->filled('type')) $query->where('type', $request->string('type'));
-
-        return response()->json(['data' => $query->limit(100)->get()]);
+        if ($request->filled('account_id')) $query->where('account_id', $request->integer('account_id'));
+        if ($request->filled('from')) $query->whereDate('occurred_on', '>=', $request->date('from'));
+        if ($request->filled('to')) $query->whereDate('occurred_on', '<=', $request->date('to'));
+        return response()->json(['data' => $query->orderByDesc('occurred_on')->orderByDesc('id')->limit(200)->get()]);
     }
 
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
+            'type' => ['required','in:income,expense,transfer,adjustment'],
             'account_id' => ['required','integer'],
             'to_account_id' => ['nullable','integer','different:account_id'],
             'category_id' => ['nullable','integer'],
             'card_id' => ['nullable','integer'],
-            'type' => ['required','in:income,expense,transfer,adjustment'],
+            'related_person_id' => ['nullable','integer'],
+            'performed_by_person_id' => ['nullable','integer'],
+            'person_money_direction' => ['nullable','in:incoming,outgoing'],
+            'person_money_type' => ['nullable','in:reimbursement,shared_contribution,loan_received,loan_given,shared_expense_delivery,third_party_payment,loan_repayment,family_support,other'],
+            'is_shared' => ['nullable','boolean'],
             'amount' => ['required','numeric','gt:0'],
             'occurred_on' => ['required','date'],
             'description' => ['nullable','string','max:255'],
-            'notes' => ['nullable','string','max:500'],
+            'notes' => ['nullable','string'],
         ]);
 
         $userId = $request->user()->id;
-        $account = Account::where('id', $data['account_id'])->where('user_id', $userId)->firstOrFail();
+        $account = Account::where('user_id', $userId)->findOrFail($data['account_id']);
 
         if (!empty($data['category_id'])) {
             $ok = TransactionCategory::where('id', $data['category_id'])
@@ -48,47 +53,64 @@ class TransactionController extends Controller
                 ->exists();
             if (!$ok) throw ValidationException::withMessages(['category_id' => ['Categoría inválida.']]);
         }
+        if (!empty($data['card_id'])) {
+            $ok = \App\Models\Card::where('id', $data['card_id'])->where('user_id', $userId)->exists();
+            if (!$ok) throw ValidationException::withMessages(['card_id' => ['Tarjeta inválida.']]);
+        }
+        foreach (['related_person_id','performed_by_person_id'] as $field) {
+            if (!empty($data[$field])) {
+                $ok = RelatedPerson::where('id', $data[$field])->where('user_id', $userId)->exists();
+                if (!$ok) throw ValidationException::withMessages([$field => ['Persona inválida.']]);
+            }
+        }
 
-        $result = DB::transaction(function () use ($data, $userId, $account) {
-            $amount = number_format((float)$data['amount'], 2, '.', '');
+        // Accounting flags
+        $pType = $data['person_money_type'] ?? null;
+        $data['is_personal_income'] = ($data['type'] === 'income' && !in_array($pType, ['reimbursement','shared_contribution','loan_received','other'], true));
+        if ($pType === 'other' && ($data['type'] === 'income')) {
+            // default no ingreso personal unless explicitly modeled later
+            $data['is_personal_income'] = false;
+        }
+        $data['is_shared'] = (bool)($data['is_shared'] ?? in_array($pType, ['shared_contribution','shared_expense_delivery'], true));
+        $data['settlement_status'] = in_array($pType, ['reimbursement','shared_contribution','loan_received','loan_given','third_party_payment','loan_repayment'], true) ? 'pending' : 'none';
+
+        $tx = DB::transaction(function () use ($data, $userId, $account) {
+            $amount = (string) $data['amount'];
 
             if ($data['type'] === 'transfer') {
-                $to = Account::where('id', $data['to_account_id'] ?? 0)->where('user_id', $userId)->first();
-                if (!$to) throw ValidationException::withMessages(['to_account_id' => ['Cuenta destino inválida.']]);
-
+                $to = Account::where('user_id', $userId)->findOrFail($data['to_account_id'] ?? 0);
+                $transferId = (string) \Illuminate\Support\Str::uuid();
                 $out = Transaction::create([
-                    'user_id'=>$userId,'account_id'=>$account->id,'category_id'=>$data['category_id'] ?? null,
-                    'type'=>'transfer_out','amount'=>$amount,'currency_code'=>$account->currency_code,
-                    'occurred_on'=>$data['occurred_on'],'description'=>$data['description'] ?? 'Transferencia',
-                    'notes'=>$data['notes'] ?? null,
+                    'user_id'=>$userId,'account_id'=>$account->id,'card_id'=>$data['card_id'] ?? null,'related_person_id'=>$data['related_person_id'] ?? null,'performed_by_person_id'=>$data['performed_by_person_id'] ?? null,'category_id'=>$data['category_id'] ?? null,
+                    'transfer_id'=>$transferId,'type'=>'transfer_out','amount'=>$amount,'currency_code'=>$account->currency_code,
+                    'occurred_on'=>$data['occurred_on'],'description'=>$data['description'] ?? null,'notes'=>$data['notes'] ?? null,
+                    'person_money_direction'=>$data['person_money_direction'] ?? null,'person_money_type'=>$data['person_money_type'] ?? null,'is_personal_income'=>false,'is_shared'=>$data['is_shared'],'settlement_status'=>$data['settlement_status'],
                 ]);
-                $in = Transaction::create([
-                    'user_id'=>$userId,'account_id'=>$to->id,'category_id'=>$data['category_id'] ?? null,
-                    'transfer_id'=>$out->id,'type'=>'transfer_in','amount'=>$amount,'currency_code'=>$to->currency_code,
-                    'occurred_on'=>$data['occurred_on'],'description'=>$data['description'] ?? 'Transferencia',
-                    'notes'=>$data['notes'] ?? null,
+                Transaction::create([
+                    'user_id'=>$userId,'account_id'=>$to->id,'card_id'=>$data['card_id'] ?? null,'related_person_id'=>$data['related_person_id'] ?? null,'performed_by_person_id'=>$data['performed_by_person_id'] ?? null,'category_id'=>$data['category_id'] ?? null,
+                    'transfer_id'=>$transferId,'type'=>'transfer_in','amount'=>$amount,'currency_code'=>$to->currency_code,
+                    'occurred_on'=>$data['occurred_on'],'description'=>$data['description'] ?? null,'notes'=>$data['notes'] ?? null,
+                    'person_money_direction'=>$data['person_money_direction'] ?? null,'person_money_type'=>$data['person_money_type'] ?? null,'is_personal_income'=>false,'is_shared'=>$data['is_shared'],'settlement_status'=>$data['settlement_status'],
                 ]);
-                $out->update(['transfer_id'=>$in->id]);
-
                 $account->decrement('current_balance', $amount);
                 $to->increment('current_balance', $amount);
-
-                return $out->load('account','category');
+                return $out;
             }
 
             $tx = Transaction::create([
-                'user_id'=>$userId,'account_id'=>$account->id,'category_id'=>$data['category_id'] ?? null,
+                'user_id'=>$userId,'account_id'=>$account->id,'card_id'=>$data['card_id'] ?? null,'related_person_id'=>$data['related_person_id'] ?? null,'performed_by_person_id'=>$data['performed_by_person_id'] ?? null,'category_id'=>$data['category_id'] ?? null,
                 'type'=>$data['type'],'amount'=>$amount,'currency_code'=>$account->currency_code,
                 'occurred_on'=>$data['occurred_on'],'description'=>$data['description'] ?? null,'notes'=>$data['notes'] ?? null,
+                'person_money_direction'=>$data['person_money_direction'] ?? null,'person_money_type'=>$data['person_money_type'] ?? null,'is_personal_income'=>$data['is_personal_income'],'is_shared'=>$data['is_shared'],'settlement_status'=>$data['settlement_status'],
             ]);
 
             if ($data['type'] === 'income') $account->increment('current_balance', $amount);
             if ($data['type'] === 'expense') $account->decrement('current_balance', $amount);
-            if ($data['type'] === 'adjustment') $account->increment('current_balance', $amount); // ajuste positivo; v2 manejar signo
+            if ($data['type'] === 'adjustment') $account->increment('current_balance', $amount); // MVP: ajuste suma; luego soportar signo
 
-            return $tx->load('account','category');
+            return $tx;
         });
 
-        return response()->json(['data' => $result], 201);
+        return response()->json(['data' => $tx->load('account','category','card','relatedPerson','performedByPerson')], 201);
     }
 }
